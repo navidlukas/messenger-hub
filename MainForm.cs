@@ -2920,9 +2920,11 @@ namespace MessengerHub
                 form.Controls.Add(view); // closing the window disposes it and the view
                 form.Show();
 
-                var options = env.CreateCoreWebView2ControllerOptions();
+                // The popup must use the same engine as the page that opened it.
+                var engine = acc.View.CoreWebView2?.Environment ?? env;
+                var options = engine.CreateCoreWebView2ControllerOptions();
                 options.ProfileName = acc.Id; // same login as the account
-                await view.EnsureCoreWebView2Async(env, options);
+                await view.EnsureCoreWebView2Async(engine, options);
 
                 ConfigureCore(view.CoreWebView2, acc);
                 // A window opened from within this popup (e.g. the OAuth consent step) follows the same

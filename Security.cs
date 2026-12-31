@@ -64,7 +64,7 @@ namespace MessengerHub
                     .Where(p => p.Length == 2)
                     .ToDictionary(p => p[0].Trim(), p => p[1].Trim(), StringComparer.OrdinalIgnoreCase);
 
-                int iter = int.Parse(map["iter"]);
+                int iter = int.Parse(map["iter"], System.Globalization.CultureInfo.InvariantCulture);
                 byte[] salt = Convert.FromBase64String(map["salt"]);
                 byte[] wrapped = Convert.FromBase64String(map["master"]);
                 byte[] pwKey = Crypto.DeriveKey(password, salt, iter);
@@ -476,6 +476,7 @@ namespace MessengerHub
 
             // One snapshot of (pid, parent pid) for the whole system.
             var links = new List<KeyValuePair<int, int>>();
+            var engineProcs = new HashSet<int>(); // only WebView2 processes: a PID can be reused by another program
             IntPtr snap = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
             if (snap != IntPtr.Zero && snap != (IntPtr)(-1))
             {
@@ -487,6 +488,7 @@ namespace MessengerHub
                         do
                         {
                             links.Add(new KeyValuePair<int, int>((int)pe.th32ProcessID, (int)pe.th32ParentProcessID));
+                            if (IsWebView2Exe(pe.szExeFile)) engineProcs.Add((int)pe.th32ProcessID);
                         }
                         while (Process32Next(snap, ref pe));
                     }
@@ -498,14 +500,14 @@ namespace MessengerHub
             }
 
             // Repeat until nothing new is added, so grandchildren are found whatever order the snapshot is in.
-            var targetPids = new HashSet<int>(rootPids);
+            var targetPids = new HashSet<int>(rootPids.Where(engineProcs.Contains));
             bool grew = true;
             while (grew)
             {
                 grew = false;
                 foreach (var link in links)
                 {
-                    if (!targetPids.Contains(link.Key) && targetPids.Contains(link.Value))
+                    if (!targetPids.Contains(link.Key) && targetPids.Contains(link.Value) && engineProcs.Contains(link.Key))
                     {
                         targetPids.Add(link.Key);
                         grew = true;
@@ -524,6 +526,9 @@ namespace MessengerHub
             }
         }
 
+        private static bool IsWebView2Exe(string exe) =>
+            string.Equals(System.IO.Path.GetFileName(exe ?? ""), "msedgewebview2.exe", StringComparison.OrdinalIgnoreCase);
+
         /// <summary>At exit: wait until the browser processes have really closed, so their files are free to encrypt.</summary>
         public void WaitForBrowsers(int timeoutMs = 15000)
         {
@@ -541,7 +546,8 @@ namespace MessengerHub
                 {
                     using (var p = Process.GetProcessById(pid))
                     {
-                        if (!p.HasExited)
+                        // Skip a PID that Windows has since given to another program (after an engine restart).
+                        if (!p.HasExited && string.Equals(p.ProcessName, "msedgewebview2", StringComparison.OrdinalIgnoreCase))
                         {
                             waitedAny = true;
                             p.WaitForExit((int)Math.Min(remaining, int.MaxValue));

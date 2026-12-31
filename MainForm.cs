@@ -1810,20 +1810,29 @@ namespace MessengerHub
             if (acc == null || acc.InitStarted || acc.View.IsDisposed) return;
             acc.InitStarted = true;
 
+            var view = acc.View;
             try
             {
                 await security.UnlockProfileAsync(acc.Id);
-                if (acc.View.IsDisposed) { acc.FirstNavDone.TrySetResult(false); return; }
-                var options = env.CreateCoreWebView2ControllerOptions();
+                // The browser engine may have been restarted meanwhile (new engine, new view): the
+                // restart starts this account itself, so there is nothing to do or report here.
+                var engine = env;
+                if (view.IsDisposed || view != acc.View || engine == null)
+                {
+                    if (view == acc.View) { acc.FirstNavDone.TrySetResult(false); acc.InitStarted = false; }
+                    return;
+                }
+                var options = engine.CreateCoreWebView2ControllerOptions();
                 options.ProfileName = acc.Id; // separate login/cookies per account
-                await acc.View.EnsureCoreWebView2Async(env, options);
+                await view.EnsureCoreWebView2Async(engine, options);
             }
             catch (Exception ex)
             {
+                if (view != acc.View) return; // replaced by a browser-engine restart, which starts it again
                 Diag.Write("browser start failed for " + acc.Name + ": " + ex.Message);
                 acc.FirstNavDone.TrySetResult(false);
                 acc.InitStarted = false; // the startup check, Reload or selecting the tile will try again
-                if (!acc.View.IsDisposed && acc.StartupReloads == 0)
+                if (!acc.View.IsDisposed && acc.StartupReloads == 0 && !recoveringBrowser && env != null)
                     MessageBox.Show(this, "Could not open '" + acc.Name + "':\n\n" + ex.Message,
                         AppName, MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;

@@ -1,4 +1,4 @@
-MESSENGER HUB  v0.35 (WhatsApp, Telegram, Messenger, Google Messages, Slack, LinkedIn, custom websites)
+MESSENGER HUB  v0.36 (WhatsApp, Telegram, Messenger, Google Messages, Slack, LinkedIn, custom websites)
 =============================================================
 
 INSTALL (easiest)
@@ -36,9 +36,9 @@ USING IT
     to restore each account's own setting. It mutes sound only; the red dot still shows. The tray icon shows a crescent-moon badge while on.
   - Downloads: you are asked where to save each file.
   - Secure DNS: every account looks up websites over encrypted DNS (DNS over HTTPS), strict mode,
-    never plain DNS. The app times Cloudflare, Ali DNS, Google, Control D, AdGuard, NextDNS,
-    Mullvad and DNS4EU once a day in the background and uses all eight, fastest first (the
-    others are backups),
+    never plain DNS. The app times Cloudflare, Ali DNS, Google, Control D, AdGuard, NextDNS
+    and DNS4EU once a day in the background and uses all seven, fastest first (the others
+    are backups),
     from the next start. Help > About shows the order.
   - Ad/tracker blocking is always on: every account uses the browser engine's built-in
     tracking prevention (blocks tracker and ad-network domains; not in-feed sponsored posts).

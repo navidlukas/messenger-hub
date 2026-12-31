@@ -57,6 +57,7 @@ namespace MessengerHub
             SentActive = null;
             IdleBgApplied = false;
             FirstNavDone = NewNavSignal();
+            LoadedAt = DateTime.UtcNow; // the stuck-page checks wait from now, not from the old engine's last load
         }
         public Control HostControl => (Control)Container ?? View;
         public string StartUrl => IsCustom && !string.IsNullOrEmpty(CustomUrl) ? CustomUrl : Service.Url;

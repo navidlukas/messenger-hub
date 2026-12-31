@@ -847,7 +847,7 @@ namespace MessengerHub
                 foreach (var acc in accounts.ToList())
                 {
                     if (acc == first) continue;
-                    await Task.Delay(500);
+                    await Task.Delay(1500); // slower than at startup: a rush of loads is what can crash the engine
                     if (IsDisposed || reallyExit) return;
                     await InitAccountAsync(acc);
                 }
@@ -1819,7 +1819,7 @@ namespace MessengerHub
                 var engine = env;
                 if (view.IsDisposed || view != acc.View || engine == null)
                 {
-                    if (view == acc.View) { acc.FirstNavDone.TrySetResult(false); acc.InitStarted = false; }
+                    if (view == acc.View) acc.InitStarted = false; // started later, by the restart or a retry
                     return;
                 }
                 var options = engine.CreateCoreWebView2ControllerOptions();
@@ -1837,11 +1837,13 @@ namespace MessengerHub
                         AppName, MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
+            var engineUsed = env;
             try
             {
-                if (acc.View.IsDisposed) { acc.FirstNavDone.TrySetResult(false); return; } // removed while it was starting
+                if (view != acc.View) return; // the engine was restarted meanwhile; the restart starts it again
+                if (view.IsDisposed) { acc.FirstNavDone.TrySetResult(false); return; } // removed while it was starting
 
-                var core = acc.View.CoreWebView2;
+                var core = view.CoreWebView2;
                 try { security.AddBrowserPid((int)core.BrowserProcessId); } catch { } // so we can wait for it on exit
                 ConfigureCore(core, acc);
                 EnableTrackingPrevention(acc); // ad/tracker blocking on by default, before the first navigation
@@ -1857,7 +1859,7 @@ namespace MessengerHub
                 }
                 core.WebResourceRequested += (s, e) =>
                 {
-                    try { e.Response = env.CreateWebResourceResponse(Stream.Null, 204, "No Content", ""); } catch { }
+                    try { e.Response = engineUsed.CreateWebResourceResponse(Stream.Null, 204, "No Content", ""); } catch { }
                 };
 
                 core.DocumentTitleChanged += (s, e) => UpdateUnread(acc, core.DocumentTitle);
@@ -1946,7 +1948,8 @@ namespace MessengerHub
                     }
                 }
 
-                if (acc.View.IsDisposed) { acc.FirstNavDone.TrySetResult(false); return; }
+                if (view != acc.View) return;
+                if (view.IsDisposed) { acc.FirstNavDone.TrySetResult(false); return; }
                 core.Navigate(acc.StartUrl);
                 SyncBrowserBar(acc);
                 ApplyBackgroundState();
@@ -1955,10 +1958,11 @@ namespace MessengerHub
             }
             catch (Exception ex)
             {
+                if (view != acc.View) return; // replaced by an engine restart, which starts it again
                 Diag.Write("setup failed for " + acc.Name + ": " + ex.Message);
                 acc.FirstNavDone.TrySetResult(false); // usually the account was removed while starting
                 // Still open the page, so the tile is never left blank.
-                try { if (!acc.View.IsDisposed) acc.View.CoreWebView2?.Navigate(acc.StartUrl); } catch { }
+                try { if (!view.IsDisposed) view.CoreWebView2?.Navigate(acc.StartUrl); } catch { }
             }
         }
 

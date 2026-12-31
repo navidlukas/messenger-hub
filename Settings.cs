@@ -97,13 +97,19 @@ namespace MessengerHub
 
             if (values.ContainsKey("WindowX") && onScreen)
             {
+                // Saved on a bigger monitor? Shrink and move it so it fits the screen it opens on.
+                var area = Screen.FromRectangle(bounds).WorkingArea;
+                int w = Math.Min(bounds.Width, area.Width), h = Math.Min(bounds.Height, area.Height);
+                int x = Math.Max(area.Left, Math.Min(bounds.X, area.Right - w));
+                int y = Math.Max(area.Top, Math.Min(bounds.Y, area.Bottom - h));
                 form.StartPosition = FormStartPosition.Manual;
-                form.Bounds = bounds;
+                form.Bounds = new Rectangle(x, y, w, h);
             }
             else
             {
+                var area = Screen.PrimaryScreen.WorkingArea;
                 form.StartPosition = FormStartPosition.CenterScreen;
-                form.Size = new Size(bounds.Width, bounds.Height);
+                form.Size = new Size(Math.Min(bounds.Width, area.Width), Math.Min(bounds.Height, area.Height));
             }
 
             if (GetInt("Maximized", 0) == 1) form.WindowState = FormWindowState.Maximized;

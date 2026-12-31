@@ -12,7 +12,7 @@ namespace MessengerHub
     /// <summary>
     /// Secure DNS (DNS over HTTPS) for the browser engine, in strict mode: lookups are never sent unencrypted.
     /// About once a day the app times every server below and keeps the fastest working ones; the browser
-    /// uses all six, fastest first (the others are backups). The order is saved, so startup is never slowed.
+    /// uses all eight, fastest first (the others are backups). The order is saved, so startup is never slowed.
     /// </summary>
     internal static class SecureDns
     {
@@ -31,6 +31,8 @@ namespace MessengerHub
             new Server("Control D",  "https://freedns.controld.com/p0{?dns}"),
             new Server("AdGuard",    "https://unfiltered.adguard-dns.com/dns-query{?dns}"),
             new Server("NextDNS",    "https://dns.nextdns.io/dns-query{?dns}"),
+            new Server("Mullvad",    "https://dns.mullvad.net/dns-query{?dns}"),
+            new Server("DNS4EU",     "https://unfiltered.joindns4.eu/dns-query{?dns}"),
         };
 
         private const string OrderKey = "SecureDns";            // fastest first, e.g. "Google,Cloudflare,NextDNS"
@@ -40,7 +42,7 @@ namespace MessengerHub
         private static int running;
 
         /// <summary>
-        /// All six servers, fastest first: the saved timing order, then any server it doesn't list
+        /// All eight servers, fastest first: the saved timing order, then any server it doesn't list
         /// (e.g. one that didn't answer the last timing) in the list order above.
         /// </summary>
         public static string[] CurrentOrder(Settings settings)
